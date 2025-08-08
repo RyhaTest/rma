@@ -1,0 +1,74 @@
+# Ryha Malware Analyzer Configuration File
+
+general:
+  log_level: INFO
+  max_file_size_mb: 100
+  timeout_seconds: 300
+  temp_dir: /tmp/rma
+  quarantine_suspicious: true
+
+static_analysis:
+  max_strings: 1000
+  min_string_length: 4
+  yara_timeout: 60
+  extract_embedded: true
+  calculate_entropy: true
+  analyze_pe_structure: true
+
+ioc_scanning:
+  virustotal:
+    enabled: true
+    api_key: ""  # Set via VIRUSTOTAL_API_KEY environment variable
+    timeout: 30
+    rate_limit_delay: 15
+    upload_enabled: false  # Set to true to allow file uploads
+  
+  threatfox:
+    enabled: true
+    timeout: 30
+  
+  local_feeds:
+    enabled: false
+    feeds_dir: data/ioc_feeds
+
+unpacker:
+  upx:
+    enabled: true
+    timeout: 120
+    backup_original: true
+  
+  binwalk:
+    enabled: true
+    timeout: 180
+    max_depth: 3
+  
+  max_unpacked_files: 20
+  save_unpacked: true
+
+reporting:
+  output_dir: reports
+  include_raw_data: false
+  auto_open_html: false
+  timestamp_reports: true
+  
+  formats:
+    json: true
+    markdown: true
+    html: true
+    terminal: true
+
+logging:
+  log_file: logs/rma.log
+  max_log_size_mb: 10
+  backup_count: 5
+  console_output: true
+
+security:
+  sandbox_analysis: false  # Future feature
+  isolate_suspicious: true
+  max_analysis_time: 600
+  
+advanced:
+  multi_threading: false
+  cache_results: false
+  debug_mode: false

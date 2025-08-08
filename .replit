@@ -1,2 +1,42 @@
+modules = ["python-3.11"]
 [agent]
 expertMode = true
+
+[nix]
+channel = "stable-25_05"
+packages = ["file", "libyaml", "yara"]
+
+[workflows]
+runButton = "Project"
+
+[[workflows.workflow]]
+name = "Project"
+mode = "parallel"
+author = "agent"
+
+[[workflows.workflow.tasks]]
+task = "workflow.run"
+args = "RMA Server"
+
+[[workflows.workflow.tasks]]
+task = "workflow.run"
+args = "rma_setup_and_test"
+
+[[workflows.workflow]]
+name = "RMA Server"
+author = "agent"
+
+[[workflows.workflow.tasks]]
+task = "shell.exec"
+args = "pip install -r requirements.txt 2>/dev/null || pip install typer rich pyyaml python-magic yara-python requests pefile; python cli.py --help"
+
+[workflows.workflow.metadata]
+outputType = "console"
+
+[[workflows.workflow]]
+name = "rma_setup_and_test"
+author = "agent"
+
+[[workflows.workflow.tasks]]
+task = "shell.exec"
+args = "pip install typer rich pyyaml python-magic yara-python requests && python cli.py --help"
