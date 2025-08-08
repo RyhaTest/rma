@@ -13,7 +13,12 @@ from rich.console import Console
 from rich.table import Table
 from rich.panel import Panel
 from rich.syntax import Syntax
+from rich.tree import Tree
+from rich.progress import Progress, SpinnerColumn, TextColumn
+from rich.columns import Columns
+from rich.align import Align
 import logging
+from .malware_classifier import MalwareClassifier
 
 logger = logging.getLogger(__name__)
 
@@ -21,9 +26,16 @@ class Reporter:
     def __init__(self, config):
         self.config = config
         self.console = Console()
+        self.classifier = MalwareClassifier(config)
     
-    def generate_report(self, analysis_results: Dict[str, Any], file_path: str) -> Dict[str, Any]:
-        """Generate comprehensive report from analysis results"""
+    def generate_report(self, analysis_results: Dict[str, Any], file_path: str, output_format: str = "terminal") -> Dict[str, Any]:
+        """Generate comprehensive report from analysis results with advanced malware classification"""
+        # Perform advanced malware classification
+        malware_classification = self.classifier.classify_malware(analysis_results)
+        
+        # Calculate enhanced risk assessment
+        risk_assessment = self._generate_risk_assessment(analysis_results, malware_classification)
+        
         report = {
             'metadata': {
                 'tool': 'Ryha Malware Analyzer (RMA)',
@@ -32,22 +44,46 @@ class Reporter:
                 'target_file': os.path.basename(file_path),
                 'full_path': os.path.abspath(file_path)
             },
-            'summary': self._generate_summary(analysis_results),
+            'summary': self._generate_summary(analysis_results, malware_classification),
+            'malware_classification': malware_classification,
             'analysis_results': analysis_results,
-            'risk_assessment': self._generate_risk_assessment(analysis_results),
-            'recommendations': self._generate_recommendations(analysis_results)
+            'risk_assessment': risk_assessment,
+            'recommendations': self._generate_recommendations(analysis_results, risk_assessment, malware_classification)
         }
+        
+        # Output in requested format
+        if output_format == "terminal":
+            self._display_terminal_report(report)
+        elif output_format == "json":
+            self._save_json_report(report, file_path)
+        elif output_format == "markdown":
+            self._save_markdown_report(report, file_path)
+        elif output_format == "html":
+            self._save_html_report(report, file_path)
         
         return report
     
-    def _generate_summary(self, results: Dict[str, Any]) -> Dict[str, Any]:
-        """Generate analysis summary"""
+    def _generate_summary(self, results: Dict[str, Any], malware_classification: Dict[str, Any] = None) -> Dict[str, Any]:
+        """Generate enhanced analysis summary with malware classification"""
         summary = {
             'modules_run': [],
             'total_detections': 0,
             'highest_risk_level': 'LOW',
-            'key_findings': []
+            'key_findings': [],
+            'malware_type': 'Unknown',
+            'confidence': 0.0
         }
+        
+        # Add malware classification summary
+        if malware_classification:
+            summary['malware_type'] = malware_classification.get('primary_type', 'Unknown')
+            summary['confidence'] = malware_classification.get('confidence', 0.0)
+            summary['highest_risk_level'] = malware_classification.get('severity', 'LOW')
+            
+            # Add secondary types to key findings
+            if malware_classification.get('secondary_types'):
+                secondary_types = ', '.join(malware_classification['secondary_types'])
+                summary['key_findings'].append(f"Secondary malware types: {secondary_types}")
         
         # Track which modules were run
         for module_name, module_results in results.items():
@@ -93,8 +129,8 @@ class Reporter:
         
         return summary
     
-    def _generate_risk_assessment(self, results: Dict[str, Any]) -> Dict[str, Any]:
-        """Generate detailed risk assessment"""
+    def _generate_risk_assessment(self, results: Dict[str, Any], malware_classification: Dict[str, Any] = None) -> Dict[str, Any]:
+        """Generate detailed risk assessment with malware classification"""
         assessment = {
             'overall_risk': 'LOW',
             'risk_factors': [],
@@ -196,47 +232,436 @@ class Reporter:
         
         return assessment
     
-    def _generate_recommendations(self, results: Dict[str, Any]) -> List[str]:
-        """Generate security recommendations based on analysis"""
+    def _generate_recommendations(self, results: Dict[str, Any], risk_assessment: Dict[str, Any], 
+                                malware_classification: Dict[str, Any] = None) -> List[str]:
+        """Generate enhanced security recommendations based on malware classification"""
         recommendations = []
         
-        # Default recommendations
-        recommendations.append("Verify file source and legitimacy before execution")
-        recommendations.append("Run file in isolated environment if analysis is required")
+        # Base recommendations
+        recommendations.extend([
+            "Verify file source and legitimacy before execution",
+            "Run file in isolated environment if analysis is required"
+        ])
         
-        # Risk-specific recommendations
-        if 'static' in results:
-            static_results = results['static']
+        # Classification-specific recommendations
+        if malware_classification:
+            malware_type = malware_classification.get('primary_type', '').lower()
+            confidence = malware_classification.get('confidence', 0.0)
             
-            if static_results.get('yara_matches'):
-                recommendations.append("File matches malware signatures - DO NOT EXECUTE")
-                recommendations.append("Submit to security team for detailed analysis")
+            if confidence > 0.7:
+                if 'ransomware' in malware_type:
+                    recommendations.extend([
+                        "CRITICAL: Ransomware detected - DO NOT EXECUTE",
+                        "Isolate system immediately if already executed",
+                        "Check backup integrity and offline storage",
+                        "Monitor network traffic for C&C communication"
+                    ])
+                elif 'banking' in malware_type or 'trojan' in malware_type:
+                    recommendations.extend([
+                        "Banking trojan detected - check financial accounts",
+                        "Change all banking and financial passwords",
+                        "Monitor credit reports and transactions",
+                        "Enable 2FA on all financial accounts"
+                    ])
+                elif 'spyware' in malware_type or 'keylogger' in malware_type:
+                    recommendations.extend([
+                        "Spyware detected - assume all keystrokes compromised",
+                        "Change all passwords from clean system",
+                        "Check for unauthorized access to accounts",
+                        "Review recent login activity"
+                    ])
+                elif 'rat' in malware_type or 'backdoor' in malware_type:
+                    recommendations.extend([
+                        "Remote access trojan detected - assume system compromised",
+                        "Disconnect from network immediately",
+                        "Perform full system forensics",
+                        "Rebuild system from clean backups"
+                    ])
+                elif 'rootkit' in malware_type:
+                    recommendations.extend([
+                        "Rootkit detected - deep system compromise likely",
+                        "Boot from external antivirus rescue disk",
+                        "Perform low-level system scan",
+                        "Consider complete system rebuild"
+                    ])
             
-            if static_results.get('entropy', 0) > 7.0:
-                recommendations.append("High entropy detected - file may be packed or encrypted")
-                recommendations.append("Consider unpacking analysis if file is legitimate")
-            
-            strings = static_results.get('strings', {})
-            if strings.get('urls') or strings.get('ips'):
-                recommendations.append("File contains network indicators - monitor network activity")
+            # Add behavioral indicators to recommendations
+            behavioral_indicators = malware_classification.get('behavioral_indicators', [])
+            if behavioral_indicators:
+                recommendations.append("Behavioral analysis findings:")
+                for indicator in behavioral_indicators[:3]:  # Top 3 indicators
+                    recommendations.append(f"- {indicator.get('description', 'Unknown behavior')}")
         
-        if 'ioc' in results:
-            ioc_results = results['ioc']
-            vt_results = ioc_results.get('virustotal', {})
-            
-            if vt_results.get('found') and vt_results.get('positives', 0) > 0:
-                recommendations.append("File flagged by multiple antivirus engines")
-                recommendations.append("Quarantine file immediately")
-                recommendations.append("Scan system for potential infection")
-        
-        if 'unpacker' in results:
-            unpacker_results = results['unpacker']
-            if unpacker_results.get('packing_detected'):
-                recommendations.append("Packed executable detected - exercise extreme caution")
-                recommendations.append("Consider dynamic analysis in secure environment")
+        # Risk-based recommendations
+        risk_level = risk_assessment.get('overall_risk', 'LOW')
+        if risk_level in ['HIGH', 'CRITICAL']:
+            recommendations.extend([
+                "File matches malware signatures - DO NOT EXECUTE",
+                "Submit to security team for detailed analysis",
+                "Quarantine file immediately"
+            ])
+        elif risk_level == 'MODERATE':
+            recommendations.extend([
+                "Exercise caution - potential security risk detected",
+                "Consider additional analysis before execution"
+            ])
         
         return recommendations
     
+    def _display_terminal_report(self, report: Dict[str, Any]):
+        """Display comprehensive terminal report with malware classification"""
+        metadata = report['metadata']
+        summary = report['summary']
+        classification = report['malware_classification']
+        risk_assessment = report['risk_assessment']
+        
+        # Header
+        self.console.print("\n")
+        self.console.print(Panel.fit(
+            f"[bold cyan]🛡️  RYHA MALWARE ANALYZER - ANALYSIS REPORT[/bold cyan]\n"
+            f"[white]File: {metadata['target_file']}[/white]\n"
+            f"[dim]Analyzed: {metadata['timestamp'][:19]}[/dim]",
+            border_style="cyan"
+        ))
+        
+        # Malware Classification Section
+        if classification['primary_type'] != 'Unknown':
+            severity_color = {
+                'LOW': 'green', 'MEDIUM': 'yellow', 'HIGH': 'orange3', 'CRITICAL': 'red'
+            }.get(classification.get('severity', 'LOW'), 'white')
+            
+            confidence_bar = "█" * int(classification['confidence'] * 10) + "░" * (10 - int(classification['confidence'] * 10))
+            
+            classification_panel = Panel(
+                f"[bold {severity_color}]🦠 {classification['primary_type'].upper()}[/bold {severity_color}]\n"
+                f"[white]Confidence: {classification['confidence']:.2%} [{confidence_bar}][/white]\n"
+                f"[white]Severity: [bold {severity_color}]{classification['severity']}[/bold {severity_color}][/white]\n" +
+                (f"[dim]Secondary Types: {', '.join(classification['secondary_types'])}[/dim]" 
+                 if classification['secondary_types'] else ""),
+                title="🎯 MALWARE CLASSIFICATION",
+                border_style=severity_color
+            )
+            self.console.print(classification_panel)
+        
+        # Summary Table
+        summary_table = Table(title="📊 ANALYSIS SUMMARY", border_style="blue")
+        summary_table.add_column("Metric", style="cyan")
+        summary_table.add_column("Value", style="white")
+        
+        summary_table.add_row("Modules Run", ", ".join(summary['modules_run']))
+        summary_table.add_row("Total Detections", str(summary['total_detections']))
+        summary_table.add_row("Risk Level", f"[bold red]{summary['highest_risk_level']}[/bold red]")
+        
+        if summary.get('malware_type'):
+            summary_table.add_row("Malware Type", summary['malware_type'])
+            summary_table.add_row("Detection Confidence", f"{summary['confidence']:.1%}")
+        
+        self.console.print(summary_table)
+        
+        # Behavioral Indicators
+        if classification.get('behavioral_indicators'):
+            indicators_tree = Tree("🔍 BEHAVIORAL INDICATORS")
+            for indicator in classification['behavioral_indicators']:
+                severity_emoji = {'critical': '🔴', 'high': '🟠', 'medium': '🟡', 'low': '🟢'}.get(
+                    indicator.get('severity', 'medium'), '🔵')
+                indicators_tree.add(f"{severity_emoji} {indicator.get('description', 'Unknown')}")
+            self.console.print(Panel(indicators_tree, border_style="yellow"))
+        
+        # Risk Assessment
+        risk_color = {
+            'LOW': 'green', 'MODERATE': 'yellow', 'HIGH': 'orange3', 'CRITICAL': 'red'
+        }.get(risk_assessment['overall_risk'], 'white')
+        
+        risk_table = Table(title="⚠️  RISK ASSESSMENT", border_style=risk_color)
+        risk_table.add_column("Risk Factor", style="cyan")
+        risk_table.add_column("Severity", justify="center")
+        risk_table.add_column("Description", style="white")
+        risk_table.add_column("Score", justify="right")
+        
+        for factor in risk_assessment['risk_factors']:
+            severity_style = {
+                'LOW': '[green]LOW[/green]',
+                'MODERATE': '[yellow]MODERATE[/yellow]',
+                'HIGH': '[orange3]HIGH[/orange3]',
+                'CRITICAL': '[red]CRITICAL[/red]'
+            }.get(factor['severity'], factor['severity'])
+            
+            risk_table.add_row(
+                factor['category'],
+                severity_style,
+                factor['description'],
+                str(factor['score'])
+            )
+        
+        risk_table.add_row("", "", "", "", end_section=True)
+        risk_table.add_row(
+            "[bold]TOTAL RISK SCORE[/bold]",
+            f"[bold {risk_color}]{risk_assessment['overall_risk']}[/bold {risk_color}]",
+            f"Overall threat level: {risk_assessment['overall_risk']}",
+            f"[bold]{risk_assessment['score']}/100[/bold]"
+        )
+        
+        self.console.print(risk_table)
+        
+        # Recommendations
+        if report.get('recommendations'):
+            recommendations_text = "\n".join([f"• {rec}" for rec in report['recommendations']])
+            self.console.print(Panel(
+                recommendations_text,
+                title="💡 SECURITY RECOMMENDATIONS",
+                border_style="green"
+            ))
+        
+        self.console.print(f"\n[dim]Report generated by RMA v{metadata['version']}[/dim]")
+    
+    def _save_json_report(self, report: Dict[str, Any], file_path: str):
+        """Save report as JSON file"""
+        import json
+        
+        os.makedirs("reports/json", exist_ok=True)
+        timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+        filename = f"reports/json/{Path(file_path).stem}_{timestamp}.json"
+        
+        with open(filename, 'w') as f:
+            json.dump(report, f, indent=2, default=str)
+        
+        self.console.print(f"[green]✅ JSON report saved to: {filename}[/green]")
+    
+    def _save_markdown_report(self, report: Dict[str, Any], file_path: str):
+        """Save report as Markdown file"""
+        os.makedirs("reports/markdown", exist_ok=True)
+        timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+        filename = f"reports/markdown/{Path(file_path).stem}_{timestamp}.md"
+        
+        md_content = self._generate_markdown_content(report)
+        
+        with open(filename, 'w') as f:
+            f.write(md_content)
+        
+        self.console.print(f"[green]✅ Markdown report saved to: {filename}[/green]")
+    
+    def _save_html_report(self, report: Dict[str, Any], file_path: str):
+        """Save report as HTML file"""
+        os.makedirs("reports/html", exist_ok=True)
+        timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+        filename = f"reports/html/{Path(file_path).stem}_{timestamp}.html"
+        
+        html_content = self._generate_html_content(report)
+        
+        with open(filename, 'w') as f:
+            f.write(html_content)
+        
+        self.console.print(f"[green]✅ HTML report saved to: {filename}[/green]")
+    
+    def _generate_markdown_content(self, report: Dict[str, Any]) -> str:
+        """Generate markdown content for report"""
+        metadata = report['metadata']
+        summary = report['summary']
+        classification = report.get('malware_classification', {})
+        risk_assessment = report['risk_assessment']
+        recommendations = report.get('recommendations', [])
+        
+        md_lines = [
+            "# 🛡️ Ryha Malware Analyzer Report",
+            "",
+            "## 📁 File Information",
+            f"- **File**: {metadata['target_file']}",
+            f"- **Path**: {metadata['full_path']}",
+            f"- **Analysis Time**: {metadata['timestamp']}",
+            f"- **RMA Version**: {metadata['version']}",
+            ""
+        ]
+        
+        # Malware Classification
+        if classification.get('primary_type') != 'Unknown':
+            md_lines.extend([
+                "## 🦠 Malware Classification",
+                f"- **Primary Type**: {classification['primary_type']}",
+                f"- **Confidence**: {classification['confidence']:.2%}",
+                f"- **Severity**: {classification['severity']}",
+            ])
+            
+            if classification.get('secondary_types'):
+                md_lines.append(f"- **Secondary Types**: {', '.join(classification['secondary_types'])}")
+            
+            md_lines.append("")
+            
+            # Behavioral Indicators
+            if classification.get('behavioral_indicators'):
+                md_lines.extend([
+                    "### 🔍 Behavioral Indicators",
+                    ""
+                ])
+                for indicator in classification['behavioral_indicators']:
+                    md_lines.append(f"- **{indicator.get('rule', 'Unknown')}**: {indicator.get('description', 'No description')}")
+                md_lines.append("")
+        
+        # Summary
+        md_lines.extend([
+            "## 📊 Summary",
+            f"- **Risk Level**: {summary['highest_risk_level']}",
+            f"- **Total Detections**: {summary['total_detections']}",
+            f"- **Modules Run**: {', '.join(summary['modules_run'])}",
+            ""
+        ])
+        
+        if summary.get('key_findings'):
+            md_lines.extend([
+                "### Key Findings",
+            ])
+            for finding in summary['key_findings']:
+                md_lines.append(f"- {finding}")
+            md_lines.append("")
+        
+        # Risk Assessment
+        md_lines.extend([
+            "## ⚠️ Risk Assessment",
+            f"- **Overall Risk**: {risk_assessment['overall_risk']}",
+            f"- **Risk Score**: {risk_assessment['score']}/100",
+            f"- **Confidence**: {risk_assessment['confidence']:.2f}",
+            ""
+        ])
+        
+        if risk_assessment.get('risk_factors'):
+            md_lines.extend([
+                "### Risk Factors",
+            ])
+            for factor in risk_assessment['risk_factors']:
+                md_lines.append(f"- **{factor['category']}** ({factor['severity']}): {factor['description']}")
+            md_lines.append("")
+        
+        # Recommendations
+        if recommendations:
+            md_lines.extend([
+                "## 💡 Recommendations",
+            ])
+            for rec in recommendations:
+                md_lines.append(f"- {rec}")
+            md_lines.append("")
+        
+        return "\n".join(md_lines)
+    
+    def _generate_html_content(self, report: Dict[str, Any]) -> str:
+        """Generate HTML content for report"""
+        metadata = report['metadata']
+        classification = report.get('malware_classification', {})
+        risk_assessment = report['risk_assessment']
+        
+        # Determine colors based on risk level
+        risk_color = {
+            'LOW': '#28a745', 'MODERATE': '#ffc107', 'HIGH': '#fd7e14', 'CRITICAL': '#dc3545'
+        }.get(risk_assessment['overall_risk'], '#6c757d')
+        
+        html_content = f"""
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>RMA Analysis Report - {metadata['target_file']}</title>
+    <style>
+        body {{ font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; margin: 0; padding: 20px; background-color: #f8f9fa; }}
+        .container {{ max-width: 1200px; margin: 0 auto; background: white; padding: 30px; border-radius: 10px; box-shadow: 0 4px 6px rgba(0,0,0,0.1); }}
+        .header {{ text-align: center; margin-bottom: 30px; padding: 20px; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; border-radius: 10px; }}
+        .classification {{ background: {risk_color}; color: white; padding: 20px; border-radius: 8px; margin: 20px 0; }}
+        .risk-badge {{ display: inline-block; padding: 5px 15px; border-radius: 20px; color: white; font-weight: bold; background: {risk_color}; }}
+        .confidence-bar {{ width: 100%; height: 20px; background: #e9ecef; border-radius: 10px; overflow: hidden; }}
+        .confidence-fill {{ height: 100%; background: #28a745; transition: width 0.3s ease; }}
+        .metrics {{ display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 20px; margin: 20px 0; }}
+        .metric {{ background: #f8f9fa; padding: 15px; border-radius: 8px; border-left: 4px solid #007bff; }}
+        .recommendations {{ background: #d4edda; padding: 20px; border-radius: 8px; border-left: 4px solid #28a745; }}
+        .behavioral-indicators {{ background: #fff3cd; padding: 20px; border-radius: 8px; border-left: 4px solid #ffc107; }}
+        ul {{ list-style-type: none; padding: 0; }}
+        li {{ padding: 8px 0; border-bottom: 1px solid #dee2e6; }}
+        li:last-child {{ border-bottom: none; }}
+        .severity-critical {{ color: #dc3545; font-weight: bold; }}
+        .severity-high {{ color: #fd7e14; font-weight: bold; }}
+        .severity-medium {{ color: #ffc107; font-weight: bold; }}
+        .severity-low {{ color: #28a745; font-weight: bold; }}
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🛡️ Ryha Malware Analyzer Report</h1>
+            <p>File: <strong>{metadata['target_file']}</strong></p>
+            <p>Analysis Date: {metadata['timestamp'][:19]}</p>
+        </div>
+"""
+        
+        # Add malware classification section
+        if classification.get('primary_type') != 'Unknown':
+            confidence_percent = int(classification['confidence'] * 100)
+            html_content += f"""
+        <div class="classification">
+            <h2>🦠 Malware Classification</h2>
+            <h3>{classification['primary_type']}</h3>
+            <p><strong>Confidence:</strong> {classification['confidence']:.1%}</p>
+            <div class="confidence-bar">
+                <div class="confidence-fill" style="width: {confidence_percent}%"></div>
+            </div>
+            <p><strong>Severity:</strong> <span class="risk-badge">{classification['severity']}</span></p>
+"""
+            
+            if classification.get('secondary_types'):
+                html_content += f"<p><strong>Secondary Types:</strong> {', '.join(classification['secondary_types'])}</p>"
+            
+            html_content += "</div>"
+        
+        # Add risk assessment
+        html_content += f"""
+        <div class="metrics">
+            <div class="metric">
+                <h4>Overall Risk</h4>
+                <span class="risk-badge">{risk_assessment['overall_risk']}</span>
+            </div>
+            <div class="metric">
+                <h4>Risk Score</h4>
+                <p>{risk_assessment['score']}/100</p>
+            </div>
+            <div class="metric">
+                <h4>Total Detections</h4>
+                <p>{report['summary']['total_detections']}</p>
+            </div>
+        </div>
+"""
+        
+        # Add behavioral indicators
+        if classification.get('behavioral_indicators'):
+            html_content += """
+        <div class="behavioral-indicators">
+            <h3>🔍 Behavioral Indicators</h3>
+            <ul>
+"""
+            for indicator in classification['behavioral_indicators']:
+                severity_class = f"severity-{indicator.get('severity', 'medium')}"
+                html_content += f'<li class="{severity_class}">• {indicator.get("description", "Unknown behavior")}</li>'
+            
+            html_content += "</ul></div>"
+        
+        # Add recommendations
+        if report.get('recommendations'):
+            html_content += """
+        <div class="recommendations">
+            <h3>💡 Security Recommendations</h3>
+            <ul>
+"""
+            for rec in report['recommendations']:
+                html_content += f"<li>• {rec}</li>"
+            
+            html_content += "</ul></div>"
+        
+        html_content += f"""
+        <hr style="margin: 30px 0;">
+        <p style="text-align: center; color: #6c757d;">
+            Report generated by RMA v{metadata['version']} on {metadata['timestamp'][:19]}
+        </p>
+    </div>
+</body>
+</html>
+"""
+        
+        return html_content
     def save_json_report(self, report_data: Dict[str, Any], output_path: str):
         """Save report as JSON file"""
         try:

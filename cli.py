@@ -107,31 +107,11 @@ def full_analyze(
     with console.status("[bold green]Running full analysis pipeline..."):
         results = auto_chain.run_full_analysis(file_path)
     
-    # Generate and display report
+    # Generate enhanced report with malware classification
     reporter = Reporter(config)
-    report_data = reporter.generate_report(results, file_path)
+    report_data = reporter.generate_report(results, file_path, report)
     
-    # Save report based on format
-    timestamp = reporter.get_timestamp()
-    filename = Path(file_path).stem
-    
-    if report == "json":
-        output_path = f"reports/json/{filename}_{timestamp}.json"
-        os.makedirs("reports/json", exist_ok=True)
-        reporter.save_json_report(report_data, output_path)
-        console.print(f"[green]JSON report saved to: {output_path}[/green]")
-    elif report == "markdown":
-        output_path = f"reports/markdown/{filename}_{timestamp}.md"
-        os.makedirs("reports/markdown", exist_ok=True)
-        reporter.save_markdown_report(report_data, output_path)
-        console.print(f"[green]Markdown report saved to: {output_path}[/green]")
-    elif report == "html":
-        output_path = f"reports/html/{filename}_{timestamp}.html"
-        os.makedirs("reports/html", exist_ok=True)
-        reporter.save_html_report(report_data, output_path)
-        console.print(f"[green]HTML report saved to: {output_path}[/green]")
-    else:
-        reporter.display_terminal_report(report_data)
+    console.print("[green]✅ Analysis complete with advanced malware classification![/green]")
 
 @app.command("ioc")
 def ioc_operations(

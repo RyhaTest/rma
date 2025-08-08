@@ -1,0 +1,251 @@
+{
+  "metadata": {
+    "tool": "Ryha Malware Analyzer (RMA)",
+    "version": "1.0.0",
+    "timestamp": "2025-08-08T17:38:17.446743",
+    "target_file": "test_sample.txt",
+    "full_path": "/home/runner/workspace/test_sample.txt"
+  },
+  "summary": {
+    "modules_run": [
+      "chain_status",
+      "modules_completed",
+      "static",
+      "unpacker",
+      "ioc"
+    ],
+    "total_detections": 2,
+    "highest_risk_level": "HIGH",
+    "key_findings": [
+      "Secondary malware types: Fileless",
+      "YARA matches: 2"
+    ],
+    "malware_type": "Ransomware",
+    "confidence": 1.0
+  },
+  "malware_classification": {
+    "primary_type": "Ransomware",
+    "secondary_types": [
+      "Fileless"
+    ],
+    "confidence": 1.0,
+    "family_matches": {
+      "ransomware": {
+        "score": 40,
+        "matches": [
+          "Keyword: encrypt",
+          "Keyword: key",
+          "Registry key: SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Run",
+          "API call: CryptEncrypt"
+        ],
+        "severity": "CRITICAL",
+        "behavior": "File encryption and ransom demand"
+      },
+      "rat": {
+        "score": 10,
+        "matches": [
+          "Keyword: remote"
+        ],
+        "severity": "CRITICAL",
+        "behavior": "Remote system control"
+      },
+      "adware": {
+        "score": 10,
+        "matches": [
+          "Keyword: ad"
+        ],
+        "severity": "MEDIUM",
+        "behavior": "Unwanted advertisement display"
+      },
+      "fileless": {
+        "score": 16,
+        "matches": [
+          "API call: CreateRemoteThread",
+          "API call: WriteProcessMemory"
+        ],
+        "severity": "CRITICAL",
+        "behavior": "Memory-resident malware"
+      }
+    },
+    "behavioral_indicators": [
+      {
+        "rule": "Suspicious_Registry_Keys",
+        "description": "Detects references to suspicious registry keys",
+        "severity": "medium"
+      },
+      {
+        "rule": "Crypto_Functions",
+        "description": "Detects cryptographic functions that may indicate encryption/decryption",
+        "severity": "low"
+      }
+    ],
+    "severity": "CRITICAL",
+    "detailed_analysis": {
+      "total_indicators": 2,
+      "family_matches": 4,
+      "confidence_level": "Very High",
+      "risk_assessment": "IMMEDIATE THREAT: Ransomware detected with high confidence. Quarantine immediately."
+    }
+  },
+  "analysis_results": {
+    "chain_status": "completed",
+    "modules_completed": [
+      "static",
+      "unpacker",
+      "ioc"
+    ],
+    "modules_failed": [],
+    "static": {
+      "file_info": {
+        "filename": "test_sample.txt",
+        "size": 336,
+        "created": 1754673866.4850094,
+        "modified": 1754673866.4470093,
+        "permissions": "644"
+      },
+      "hashes": {
+        "md5": "f1cd04b765505314a23ceb745615765f",
+        "sha1": "e7a6b6b4d351971779a5ab8089a51fa8d546b665",
+        "sha256": "7e1d5889996c55d0d4728527bf87b1b73b624d60b1788470676666e47cd5df4b"
+      },
+      "file_type": {
+        "mime_type": "text/plain",
+        "description": "ASCII text",
+        "category": "Script"
+      },
+      "strings": {
+        "ascii_strings": [
+          "There are also network indicators like http://malicious-domain.com and 192.168.1.100.",
+          "It contains some suspicious strings like CreateRemoteThread and WriteProcessMemory.",
+          "Some crypto functions: CryptEncrypt, AES, SHA256",
+          "This is a test file for RMA analysis.",
+          "Registry keys: HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Run"
+        ],
+        "unicode_strings": [],
+        "urls": [],
+        "ips": [],
+        "domains": [],
+        "registry_keys": [
+          "Registry keys: HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Run"
+        ]
+      },
+      "yara_matches": [
+        {
+          "rule": "Suspicious_Registry_Keys",
+          "namespace": "default",
+          "tags": [],
+          "meta": {
+            "description": "Detects references to suspicious registry keys",
+            "author": "RMA",
+            "date": "2025-01-08",
+            "severity": "medium"
+          },
+          "strings": [
+            {
+              "identifier": "$reg1",
+              "instances": 1,
+              "offset": 242
+            },
+            {
+              "identifier": "$reg3",
+              "instances": 1,
+              "offset": 223
+            }
+          ]
+        },
+        {
+          "rule": "Crypto_Functions",
+          "namespace": "default",
+          "tags": [],
+          "meta": {
+            "description": "Detects cryptographic functions that may indicate encryption/decryption",
+            "author": "RMA",
+            "date": "2025-01-08",
+            "severity": "low"
+          },
+          "strings": [
+            {
+              "identifier": "$crypto2",
+              "instances": 1,
+              "offset": 311
+            },
+            {
+              "identifier": "$crypto6",
+              "instances": 1,
+              "offset": 325
+            },
+            {
+              "identifier": "$crypto10",
+              "instances": 1,
+              "offset": 330
+            }
+          ]
+        }
+      ],
+      "pe_analysis": {
+        "is_pe": false,
+        "sections": [],
+        "imports": [],
+        "exports": [],
+        "suspicious_sections": []
+      },
+      "entropy": 5.077,
+      "risk_score": 70,
+      "risk_level": "HIGH"
+    },
+    "unpacker": {
+      "file_path": "test_sample.txt",
+      "packing_detected": false,
+      "packer_type": null,
+      "entropy": 5.077,
+      "unpacking_attempts": [],
+      "unpacked_files": [],
+      "analysis_complete": true,
+      "confidence": 0.0,
+      "indicators": []
+    },
+    "ioc": {
+      "target": "test_sample.txt",
+      "target_type": "file",
+      "hash": "7e1d5889996c55d0d4728527bf87b1b73b624d60b1788470676666e47cd5df4b",
+      "virustotal": {
+        "error": "No API key provided"
+      },
+      "threatfox": {
+        "error": "ThreatFox API request failed: 401"
+      },
+      "abuseipdb": {
+        "message": "AbuseIPDB scanning not implemented in MVP"
+      },
+      "local_iocs": {
+        "message": "Local IOC database not implemented in MVP"
+      }
+    }
+  },
+  "risk_assessment": {
+    "overall_risk": "MODERATE",
+    "risk_factors": [
+      {
+        "category": "Signature Detection",
+        "severity": "HIGH",
+        "description": "File matches 2 YARA rules",
+        "score": 40
+      }
+    ],
+    "score": 40,
+    "confidence": 0.9
+  },
+  "recommendations": [
+    "Verify file source and legitimacy before execution",
+    "Run file in isolated environment if analysis is required",
+    "CRITICAL: Ransomware detected - DO NOT EXECUTE",
+    "Isolate system immediately if already executed",
+    "Check backup integrity and offline storage",
+    "Monitor network traffic for C&C communication",
+    "Behavioral analysis findings:",
+    "- Detects references to suspicious registry keys",
+    "- Detects cryptographic functions that may indicate encryption/decryption",
+    "Exercise caution - potential security risk detected",
+    "Consider additional analysis before execution"
+  ]
+}
